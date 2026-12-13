@@ -22,7 +22,8 @@ const syncNow = () => { if (store.mode === "drive" && !store.drive.tokenValid())
 
 /**
  * The one-time expenses of the months the pay period shown touches (by the month you bought them in): tap one
- * to change it. They're paid already, so nothing on the Budget tab or in your plan changes with them.
+ * to change it. They're paid already, so nothing on the Budget tab or in your plan changes with them. Tap a
+ * month to fold it: the months before this one start folded, and what you open or fold is kept on this device.
  */
 export function oneTimeCard(snap, ctx) {
   const months = oneTimeMonths(ctx.data, snap.start, snap.end);
@@ -33,14 +34,30 @@ export function oneTimeCard(snap, ctx) {
   dot(ONCE_C, 10),
   h("div", { class: "row-main" }, h("div", { class: "row-title" }, x.name), h("div", { class: "row-sub" }, shortDate(asDay(x.date)))),
   h("span", { class: "row-amount amt" }, fmtSek(x.amount)), icon("chevron", 15, "chev"));
+  const thisMonth = monthOf(ctx.today);
+  const chosen = store.pref("once_open", {}) || {};
+  const isOpen = (m) => (typeof chosen[m] === "boolean" ? chosen[m] : m >= thisMonth);
+  const grouped = months.length > 1 || months.some(([m]) => m < thisMonth);
+  const monthGroup = ([m, list]) => {
+    const el = h("div", { class: `once-group ${isOpen(m) ? "open" : ""}` });
+    const btn = h("button", { type: "button", class: "once-month", "aria-expanded": String(isOpen(m)), onclick: () => {
+      const open = !el.classList.contains("open");
+      el.classList.toggle("open", open);
+      btn.setAttribute("aria-expanded", String(open));
+      const next = { ...(store.pref("once_open", {}) || {}), [m]: open };
+      for (const k of Object.keys(next).sort().slice(0, -12)) delete next[k];          // the last year
+      store.setPref("once_open", next);
+    } }, h("span", null, monthName(m)),
+    h("span", { class: "once-right" }, h("span", { class: "once-count" }, `${list.length} ${list.length === 1 ? "item" : "items"}`), icon("chevron", 13, "once-chev")));
+    el.append(btn, h("div", { class: "list once-rows" }, list.map(row)));
+    return el;
+  };
   const sub = all.length ? months.map(([m, list]) => `${fmtSek(total(list))} in ${monthName(m)}`).join(", ")
     : "Something you bought once, like an air fryer. It's paid already, so your budget and plan stay as they are.";
   const names = months.map(([m]) => monthName(m));
   return h("div", { class: "card once-card" },
     head("One-time expenses", sub, h("button", { type: "button", class: "btn tinted small", onclick: () => open(null) }, "+  Add")),
-    all.length ? h("div", { class: "list" }, months.length > 1
-      ? months.flatMap(([m, list]) => [h("div", { class: "once-month" }, monthName(m)), ...list.map(row)])
-      : all.map(row)) : null,
+    all.length ? (grouped ? h("div", { class: "once-groups" }, months.map(monthGroup)) : h("div", { class: "list" }, all.map(row))) : null,
     all.length ? h("div", { class: "hint amt-soft" },
       `Paid already, so your budget and plan stay as they are. ${all.length > 1 ? "They lower" : "It lowers"} what you save in ${both(names)}: `
       + `History lists ${all.length > 1 ? "them" : "it"} ${historyPlace(months.map(([m]) => m))}.`) : null);
