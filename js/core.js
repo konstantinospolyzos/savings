@@ -354,6 +354,23 @@ export function expenseInPeriod(x, base) {
   return { ...x, amount, in_period: base, amount_before: before !== amount ? before : null, amount_next: next !== amount ? next : null };
 }
 
+/**
+ * The costs you split in half with ½ in a pay period (a budget snapshot): each whole bill and the other half (what
+ * the person you split with owes you), a month in your currency like the Budget shows, and both added up.
+ * A cost counts when its amount that pay period is a half it remembers (halves).
+ */
+export function splitBills(snap) {
+  const rows = [];
+  for (const x of snap.expenses) {
+    if (x.car || !expenseApplies(x, snap.base)) continue;
+    const p = (x.halves || []).find((q) => Math.abs(q.half - x.amount) < 0.005);
+    if (!p) continue;
+    const whole = expenseMonthlySek({ ...x, amount: p.full }, snap.fx), mine = expenseMonthlySek(x, snap.fx);
+    rows.push({ id: x.id, name: x.name, whole, half: whole - mine, yearly: x.per === "year", currency: x.currency });
+  }
+  return { rows, whole: rows.reduce((a, r) => a + r.whole, 0), half: rows.reduce((a, r) => a + r.half, 0) };
+}
+
 export const goalMonthsTotal = (g) => Math.max(1, mIndex(g.target_month) - mIndex(g.start_month) + 1);
 export const goalPerMonth = (g) => (g.kind === "year" ? g.amount / 12
   : Math.max(g.amount - (g.saved || 0), 0) / goalMonthsTotal(g));

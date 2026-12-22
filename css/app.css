@@ -462,6 +462,19 @@ body.welcome-mode #navbar, body.welcome-mode #tabbar { display: none; }
 .btn.halve-btn { padding: 5px 10px; min-width: 38px; font-size: 16px; border-radius: 9px; }
 .btn.halve-btn:disabled { opacity: 0.4; }
 .btn.halve-btn.on { background: var(--blue); color: #fff; }          /* on: the amount is your half */
+/* shared bills: each bill, its other half, and the halves added up */
+.split-table { display: flex; flex-direction: column; }
+.split-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 18px; align-items: baseline; padding: 10px 0; font-size: 16px; }
+.split-row + .split-row { border-top: 0.5px solid var(--sep); }
+.split-name { min-width: 0; overflow-wrap: anywhere; }
+.split-whole { color: var(--gray); text-align: right; font-variant-numeric: tabular-nums; }
+.split-half { font-weight: 600; text-align: right; min-width: 76px; font-variant-numeric: tabular-nums; }
+.split-cols { padding: 2px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gray); }
+.split-cols span { text-align: right; }
+.split-cols + .split-row { border-top: 0; }
+.split-total { font-weight: 700; }
+.split-total .split-half { font-size: 18px; font-weight: 800; color: var(--blue); }
+.split-row.split-total { border-top: 1px solid var(--label); margin-top: 2px; }
 /* a month of one-time expenses: tap to fold it */
 .once-month { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 10px 0 4px; text-align: left;
   font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gray); cursor: pointer; }

@@ -9,7 +9,7 @@ import {
   monthFlows, travelFund, expenseApplies, expenseMonthlySek, goalApplies, goalPerMonth,
   goalPlannedBy, fetchSekToEur, CUR, inSweden, localSym, hasMoney, rateFromInput, rateShown,
   loadBudgets, budgetToSave, budgetChanges, carsToOffer, getSetting, plural, dayMonth, joinAnd, defaultPeriodMonth,
-  logName, loadPeriodSalaries, salaryFor, currentPeriod, loadSteps,
+  logName, loadPeriodSalaries, salaryFor, currentPeriod, loadSteps, splitBills,
 } from "../core.js";
 import { store } from "../store.js";
 import { openExpenseSheet, openGoalSheet } from "./budget-sheets.js";
@@ -405,6 +405,37 @@ function costsCard(snap, ctx) {
 }
 
 // ---------------------------------------------------------------------------
+/**
+ * The bills you split in half (½) in the pay period shown: each bill and its other half, and the halves added up:
+ * what the person you split with owes you, to send as a screenshot (or with Share, as text).
+ */
+function splitCard(snap) {
+  const sb = splitBills(snap);
+  if (!sb.rows.length) {
+    return h("div", { class: "card split-card" }, head("Shared bills",
+      "Tap ½ on a cost you split, and it shows here with its half: what's owed for the pay period, ready to send."));
+  }
+  const range = fmtRange(snap.start, addDays(snap.end, -1));
+  const label = (r) => (r.yearly ? `${r.name} (yearly bill, a month)` : r.name);
+  const share = async () => {
+    const text = [`Shared bills, ${range} (half each):`, ...sb.rows.map((r) => `${label(r)}: ${fmtSek(r.half)} (of ${fmtSek(r.whole)})`),
+      `Half of the bills: ${fmtSek(sb.half)}`].join("\n");
+    try {
+      if (navigator.share) { await navigator.share({ title: "Shared bills", text }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(text); toast("Copied: paste it in a message"); } catch { toast("Couldn't share it from here"); }
+  };
+  const line = (name, whole, half, cls = "") => h("div", { class: `split-row ${cls}` },
+    h("span", { class: "split-name" }, name), h("span", { class: "split-whole amt" }, fmtSek(whole)), h("span", { class: "split-half amt" }, fmtSek(half)));
+  return h("div", { class: "card split-card" },
+    head("Shared bills", `${range}  ·  split in half`, h("button", { type: "button", class: "btn tinted small", onclick: share }, "Share")),
+    h("div", { class: "split-table" },
+      h("div", { class: "split-row split-cols" }, h("span", null, ""), h("span", null, "Bill"), h("span", null, "Half")),
+      sb.rows.map((r) => line(label(r), r.whole, r.half)),
+      line("Half of the bills", sb.whole, sb.half, "split-total")));
+}
+
+// ---------------------------------------------------------------------------
 /** The saving plans you pick from on Home: each a set amount to spend a week, the rest to your future. */
 function plansCard(snap) {
   const rows = PROFILE_DEFS.map(([key, title, tagline]) => h("div", { class: "list-row static plan-rule" },
@@ -429,6 +460,7 @@ export function renderBudget(ctx) {
   return ["Your salary, costs and the rules payday uses",
     periodCard(snap, ctx),
     costsCard(snap, ctx),
+    splitCard(snap),
     goalsCard(snap, ctx),
     plansCard(snap),
     draftCard(ctx),

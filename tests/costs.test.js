@@ -144,3 +144,28 @@ test("a cost remembers which of its amounts are your half of a bill you split (Â
   assert.deepEqual(normalize({ entries: [], expenses: [{ id: 1, name: "Water", amount: 459.5, halves: [{ half: 459.5, full: 919 }] }] }).expenses[0].halves,
     [{ half: 459.5, full: 919 }]);
 });
+
+test("the bills you split in half: each bill, the other half, and the halves added up", () => {
+  const cost = (id, name, amount, extra = {}) => ({ id, name, amount, per: "month", category: "Home", active: true, position: id, currency: "SEK", ...extra });
+  const data = normalize({
+    entries: [{ month: "2026-11", income_sek: 40000, bank_sek: 20000, invested_eur: 0, sek_to_eur: 0.09 }],
+    expenses: [
+      cost(1, "Rent", 6500, { halves: [{ half: 6500, full: 13000 }] }),
+      // this pay period's invoice is a half; the next payday's amount isn't split
+      cost(2, "Electricity", 600, { history: [{ until: "2026-11", amount: 920 }], halves: [{ half: 920, full: 1840 }] }),
+      cost(3, "Internet", 249.5, { halves: [{ half: 249.5, full: 499 }] }),
+      cost(4, "Gym", 400),                                                         // not split
+      cost(5, "Netflix", 70, { active: false, halves: [{ half: 70, full: 140 }] }),   // paused
+      cost(6, "Home insurance", 1200, { per: "year", halves: [{ half: 1200, full: 2400 }] }),
+    ],
+  });
+  const snap = c.budgetSnapshot(data, c.day(2026, 12, 2));        // the pay period from 25 Nov
+  assert.equal(snap.base, "2026-11");
+  const sb = c.splitBills(snap);
+  assert.deepEqual(sb.rows.map((r) => [r.name, r.whole, r.half, r.yearly]),
+    [["Rent", 13000, 6500, false], ["Electricity", 1840, 920, false], ["Internet", 499, 249.5, false], ["Home insurance", 200, 100, true]]);
+  assert.deepEqual([sb.whole, sb.half], [15539, 7769.5]);
+  // the next pay period: the electricity is 600 there, not a half it remembers
+  const next = c.budgetSnapshot(data, c.day(2026, 12, 2), 1);
+  assert.deepEqual(c.splitBills(next).rows.map((r) => r.name), ["Rent", "Internet", "Home insurance"]);
+});
