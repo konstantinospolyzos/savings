@@ -961,3 +961,6 @@ body.privacy .crow-note { filter: blur(7px); -webkit-filter: blur(7px); }
 .fc-label { color: var(--label2); }
 .fc-num { font-weight: 600; white-space: nowrap; }
 .fc-num.strong { font-weight: 800; }
+
+.chart-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.chart-title-row .card-title { margin: 0; }
